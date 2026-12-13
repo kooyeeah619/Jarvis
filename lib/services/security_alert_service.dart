@@ -42,7 +42,16 @@ class SecurityAlertService extends ChangeNotifier {
         lower.contains('factory reset') ||
         lower.contains('send message') ||
         lower.contains('send text') ||
-        lower.contains('call ')) {
+        lower.contains('call ') ||
+        lower.contains('magpadala ng pera') ||
+        lower.contains('mag-transfer') ||
+        lower.contains('magpadala') ||
+        lower.contains('bumili') ||
+        lower.contains('burahin') ||
+        lower.contains('i-uninstall') ||
+        lower.contains('tumawag') ||
+        lower.contains('mag-send') ||
+        lower.contains('ipadala')) {
       return SecurityAssessment(
         riskLevel: RiskLevel.high,
         reason: 'Sensitive operation: modifies external data, sends messages, or initiates calls.',
@@ -54,7 +63,9 @@ class SecurityAlertService extends ChangeNotifier {
     if (lower.contains('settings') ||
         lower.contains('permission') ||
         lower.contains('bluetooth') ||
-        lower.contains('wifi')) {
+        lower.contains('wifi') ||
+        lower.contains('setting') ||
+        lower.contains('pahintulot')) {
       return const SecurityAssessment(
         riskLevel: RiskLevel.medium,
         reason: 'Device configuration adjustment.',

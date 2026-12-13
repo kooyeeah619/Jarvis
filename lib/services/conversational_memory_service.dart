@@ -151,6 +151,24 @@ class ConversationalMemoryService extends ChangeNotifier {
     } else if (lower.contains('my name is ') || lower.contains('i live in ') || lower.contains('my email is ')) {
       fact = text.trim();
       category = 'personal';
+    } else if (lower.startsWith('tandaan mo') ||
+        lower.startsWith('tandaan ') ||
+        lower.startsWith('alalahanin mo') ||
+        lower.startsWith('alalahanin ')) {
+      fact = text
+          .replaceFirst(RegExp(r'(tandaan|alalahanin)\s+(mo\s+)?(na\s+)?', caseSensitive: false), '')
+          .trim();
+    } else if (lower.contains('paborito ko ang')) {
+      fact = text.trim();
+      category = 'preference';
+    } else if (lower.contains('mahilig ako sa ')) {
+      fact = text.trim();
+      category = 'preference';
+    } else if (lower.startsWith('ang pangalan ko ay ') ||
+        lower.startsWith('ang pangalan ko ') ||
+        lower.startsWith('tira ako sa ')) {
+      fact = text.trim();
+      category = 'personal';
     }
 
     if (fact != null && fact.isNotEmpty && fact.length >= 3) {

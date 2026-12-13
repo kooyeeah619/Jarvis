@@ -48,20 +48,25 @@ class MultiTaskDecouplerService extends ChangeNotifier {
         lower.startsWith('decouple:') ||
         lower.startsWith('multitask:') ||
         lower.startsWith('multi-task:') ||
-        lower.startsWith('multi task ')) {
+        lower.startsWith('multi task ') ||
+        lower.startsWith('i-decouple') ||
+        lower.startsWith('i-brain dump')) {
       return true;
     }
 
-    // Check for multiple distinct imperative verbs
+    // Check for multiple distinct imperative verbs (English + Filipino)
     int verbCount = 0;
-    if (RegExp(r'\b(remind|schedule|calendar)\b').hasMatch(lower)) verbCount++;
-    if (RegExp(r'\b(draft|text|whatsapp|email|message)\b').hasMatch(lower)) verbCount++;
-    if (RegExp(r'\b(todo|to-do|task|buy|list)\b').hasMatch(lower)) verbCount++;
-    if (RegExp(r'\b(note|write down|remember that)\b').hasMatch(lower)) verbCount++;
-    if (RegExp(r'\b(calculate|math|percent|tip)\b').hasMatch(lower)) verbCount++;
-    if (RegExp(r'\b(flashlight|torch|volume|brightness|mute|screenshot)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(remind|schedule|calendar|paalala|i-remind|mag-remind)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(draft|text|whatsapp|email|message|mensahe|i-text|i-draft)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(todo|to-do|task|buy|list|ilista|listahan|gawain)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(note|write down|remember that|tandaan|alalahanin|i-note)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(calculate|math|percent|tip|kwentahin|kalkulahin)\b').hasMatch(lower)) verbCount++;
+    if (RegExp(r'\b(flashlight|torch|volume|brightness|mute|screenshot|ilaw|lakasan|hinaan)\b').hasMatch(lower)) verbCount++;
 
-    return verbCount >= 2 && (lower.contains(' and ') || lower.contains(', '));
+    final hasConnector = lower.contains(' and ') ||
+        lower.contains(', ') ||
+        RegExp(r'\b(tapos|saka|at tsaka|pagkatapos|mamaya)\b').hasMatch(lower);
+    return verbCount >= 2 && hasConnector;
   }
 
   /// Deconstructs and executes chaotic voice dump in parallel.
@@ -73,6 +78,9 @@ class MultiTaskDecouplerService extends ChangeNotifier {
       final prompt = '''
 You are the Chaotic Brain Dump Multi-Task Decoupler module of J.A.R.V.I.S.
 Deconstruct the following rambling user statement into discrete atomic tasks.
+The input may be in any language; understand it in any language, but keep
+task "type" values and JSON keys in the exact English schema below. Keep app
+names and technical identifiers unchanged.
 
 Allowed task types:
 1. "reminder": { "title": "Call Jack", "time": "4:00 PM" }

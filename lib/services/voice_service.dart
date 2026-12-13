@@ -154,6 +154,11 @@ class VoiceService {
 
       await _tts.awaitSpeakCompletion(true);
 
+      // Optional multilingual TTS locale. Only applied when the device's TTS
+      // engine actually exposes a matching voice; otherwise the English
+      // profile above stays active (no silent false claim of support).
+      await _applyConfiguredLocale();
+
       _tts.setStartHandler(() {
         isSpeaking.value = true;
       });
@@ -187,6 +192,36 @@ class VoiceService {
     }
   }
 
+  /// Applies the user-configured TTS locale only when the installed engine
+  /// exposes a matching voice; otherwise keeps the current English profile.
+  Future<void> _applyConfiguredLocale() async {
+    final locale = SettingsService.instance.ttsLocale.trim().toLowerCase();
+    if (locale.isEmpty) return;
+    final langCode = locale.split(RegExp(r'[-_]')).first;
+    try {
+      final dynamic voices = await _tts.getVoices;
+      if (voices is! List) return;
+      for (final v in voices) {
+        if (v is! Map) continue;
+        final rawLocale = (v['locale'] ?? '').toString();
+        final voiceLocale = rawLocale.toLowerCase();
+        if (voiceLocale == locale ||
+            voiceLocale.split(RegExp(r'[-_]')).first == langCode) {
+          await _tts.setLanguage(rawLocale);
+          await _tts.setVoice({
+            'name': v['name'].toString(),
+            'locale': rawLocale,
+          });
+          return;
+        }
+      }
+      debugPrint(
+          '[VoiceService] No installed TTS voice for "$locale"; keeping English profile.');
+    } catch (e) {
+      debugPrint('[VoiceService] TTS locale probe failed: $e');
+    }
+  }
+
   /// Forces re-initialization of TTS with a new voice profile.
   Future<void> reconfigureVoice([String? profile]) async {
     _ttsReady = false;
@@ -210,6 +245,8 @@ class VoiceService {
       await _nativeSpeechChannel.invokeMethod('startListening', {
         'continuous': continuous,
         'manual': manual,
+        // Empty string means "use the Android system default".
+        'locale': SettingsService.instance.speechRecognitionLocale,
       });
       _listening = true;
       listeningNotifier.value = true;

@@ -31,6 +31,10 @@ class CodeBlackService extends ChangeNotifier {
     'emergency override',
     'abuzar',
     'unlock',
+    'i-disarm',
+    'itigil ang code black',
+    'cancel ang lockdown',
+    'patayin ang code black',
   ];
 
   bool get isArmed => _isArmed;

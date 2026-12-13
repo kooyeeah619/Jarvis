@@ -50,6 +50,8 @@ class MainActivity : FlutterActivity() {
     private var speechChannel: MethodChannel? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var recognitionIntent: Intent? = null
+    // Optional BCP-47 locale requested from Flutter (empty = Android default).
+    private var recognitionLocale: String? = null
     private var isContinuousListening = false
     private var isRestartPending = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -529,6 +531,18 @@ class MainActivity : FlutterActivity() {
                 return
             }
 
+            // The requested locale is not supported by the on-device recognizer.
+            // Fall back to the system default instead of looping on the error.
+            if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                android.util.Log.w("JARVIS_VOICE", "Requested locale '$recognitionLocale' unsupported; falling back to system default")
+                recognitionLocale = null
+                recognitionIntent = null
+                safeCancelAndDestroy()
+                scheduleRestart(150L)
+                return
+            }
+
             // For all timeouts, silence, client hiccups, busy signals, audio glitches:
             // Destroy and re-arm cleanly so listening never stops!
             safeCancelAndDestroy()
@@ -670,6 +684,11 @@ class MainActivity : FlutterActivity() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 100L)
+            // Optional locale (e.g. fil-PH). Empty keeps the Android system default.
+            recognitionLocale?.takeIf { it.isNotBlank() }?.let { locale ->
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+            }
         }
     }
 
@@ -684,6 +703,12 @@ class MainActivity : FlutterActivity() {
                 "startListening" -> {
                     val continuous = call.argument<Boolean>("continuous") ?: true
                     val manual = call.argument<Boolean>("manual") ?: false
+                    val requestedLocale = call.argument<String>("locale")?.trim()
+                    if (requestedLocale != null) {
+                        recognitionLocale = requestedLocale.ifEmpty { null }
+                        // Force the intent to be rebuilt with the new locale.
+                        recognitionIntent = null
+                    }
                     startNativeListening(continuous, manual)
                     result.success(true)
                 }

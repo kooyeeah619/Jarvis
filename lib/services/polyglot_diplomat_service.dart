@@ -56,6 +56,7 @@ class PolyglotDiplomatService extends ChangeNotifier {
     'Urdu',
     'Turkish',
     'Korean',
+    'Filipino',
   ];
 
   static const Map<String, String> _languageLocaleMap = {
@@ -73,6 +74,7 @@ class PolyglotDiplomatService extends ChangeNotifier {
     'Urdu': 'ur-PK',
     'Turkish': 'tr-TR',
     'Korean': 'ko-KR',
+    'Filipino': 'fil-PH',
   };
 
   String get sourceLanguage => _sourceLanguage;

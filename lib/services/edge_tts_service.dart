@@ -498,6 +498,16 @@ class EdgeTtsService {
         .first;
   }
 
+  /// Extracts a BCP-47 locale from a neural voice name
+  /// (e.g. "en-GB-RyanNeural" -> "en-GB", "fil-PH-AngeloNeural" -> "fil-PH").
+  static String _localeFromVoiceName(String voice) {
+    final match = RegExp(r'^([a-zA-Z]{2,3})-([a-zA-Z]{2})').firstMatch(voice);
+    if (match != null) {
+      return '${match.group(1)!.toLowerCase()}-${match.group(2)!.toUpperCase()}';
+    }
+    return 'en-US';
+  }
+
   // ---------------------------------------------------------------------------
   // Audio Synthesis & Playback
   // ---------------------------------------------------------------------------
@@ -506,6 +516,12 @@ class EdgeTtsService {
   /// into the device cache directory. Returns the local [File].
   Future<File?> synthesize(String text, {String? voice}) async {
     final selectedVoice = voice ?? SettingsService.instance.jarvisNeuralVoice;
+    // Keep the SSML language and Accept-Language header consistent with the
+    // selected voice instead of always claiming en-US.
+    final voiceLocale = _localeFromVoiceName(selectedVoice);
+    final voiceLang = voiceLocale.split('-').first;
+    final acceptLanguage =
+        '$voiceLocale,$voiceLang;q=0.9,en;q=0.8';
 
     // Fast-path: Check disk cache
     final cacheDir = await getTemporaryDirectory();
@@ -539,7 +555,7 @@ class EdgeTtsService {
           'Cache-Control': 'no-cache',
           'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
           'Accept-Encoding': 'gzip, deflate, br, zstd',
-          'Accept-Language': 'en-US,en;q=0.9',
+          'Accept-Language': acceptLanguage,
           'Cookie': 'muid=${_generateMuid()};',
         },
       ).timeout(const Duration(seconds: 7));
@@ -560,7 +576,7 @@ class EdgeTtsService {
           .replaceAll("'", '&apos;');
 
       final ssml =
-          "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='$selectedVoice'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>$escapedText</prosody></voice></speak>";
+          "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='$voiceLocale'><voice name='$selectedVoice'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>$escapedText</prosody></voice></speak>";
 
       final ssmlMsg = 'X-RequestId:$reqId\r\n'
           'Content-Type:application/ssml+xml\r\n'

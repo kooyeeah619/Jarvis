@@ -336,11 +336,11 @@ class JarvisService extends ChangeNotifier {
 
     // 2. Comprehensive Wake Phrase Pattern
     // Matches:
-    // - (hey | hello | hi | ok | okay | yo | listen | wake up | dear) + [optional space] + (jarvis | javis | jervis | jarves | jarvice | travis | service | davis | davies | harvest | jarvi | google)
+    // - (hey | hello | hi | ok | okay | yo | listen | wake up | dear | hoy | uy | oi | gising) + [optional space] + (jarvis | javis | jervis | jarves | jarvice | travis | service | davis | davies | harvest | jarvi | google)
     // - standalone (jarvis | javis | jervis | jarves | jarvice | charvis | garvis | jarvi)
     // - (wake up jarvis | jarvis wake up | jarvis please)
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+google)\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear|hoy|uy|oi|gising)\s+(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online|gising)|(?:jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+google)\b',
       caseSensitive: false,
     );
 
@@ -361,7 +361,7 @@ class JarvisService extends ChangeNotifier {
 
     if (after.isNotEmpty) {
       final cleanAfter = after.replaceFirst(
-        RegExp(r'^(?:wake\s+up|please|online)\s*', caseSensitive: false),
+        RegExp(r'^(?:wake\s+up|please|online|gising)\s*', caseSensitive: false),
         '',
       ).trim();
       return cleanAfter.isNotEmpty ? cleanAfter : '';
@@ -376,7 +376,11 @@ class JarvisService extends ChangeNotifier {
           lowerBefore == 'ok' ||
           lowerBefore == 'okay' ||
           lowerBefore == 'yo' ||
-          lowerBefore == 'wake up') {
+          lowerBefore == 'wake up' ||
+          lowerBefore == 'hoy' ||
+          lowerBefore == 'uy' ||
+          lowerBefore == 'oi' ||
+          lowerBefore == 'gising') {
         return '';
       }
       return before;
@@ -531,10 +535,12 @@ class JarvisService extends ChangeNotifier {
   }
 
   /// Checks if spoken response is an affirmative confirmation.
+  /// Supports English and Filipino/Taglish ("oo", "sige", "tama", "pwede").
   static bool isAffirmativeResponse(String input) {
     final lower = input.trim().toLowerCase();
     final patterns = [
       r'\b(yes|yeah|yep|yup|sure|please|do\s+it|turn\s+it\s+on|turn\s+on|engage|activate|ok|okay|go\s+ahead|proceed|definitely|affirmative|sounds\s+good|why\s+not|let\x27s\s+do\s+it)\b',
+      r'\b(oo|opo|sige|tama|tama\s+na|pwede|gawin\s+mo|gawin|ito\s+na|tuloy|tuloy\s+mo|push|go)\b',
     ];
     for (final pattern in patterns) {
       if (RegExp(pattern, caseSensitive: false).hasMatch(lower)) return true;
@@ -543,10 +549,12 @@ class JarvisService extends ChangeNotifier {
   }
 
   /// Checks if spoken response is a negative dismissal.
+  /// Supports English and Filipino/Taglish ("hindi", "ayaw", "huwag").
   static bool isNegativeResponse(String input) {
     final lower = input.trim().toLowerCase();
     final patterns = [
       r'\b(no|nope|nah|not\s+now|never\s+mind|nevermind|don\x27t|cancel|later|dismiss|leave\s+it|negative|stop|skip)\b',
+      r'\b(hindi|hindi\s+na|ayaw|ayoko|ayaw\s+ko|huwag|wag|wag\s+na|hindi\s+muna|mamaya\s+na|tsaka\s+na|hintay|hintayin)\b',
     ];
     for (final pattern in patterns) {
       if (RegExp(pattern, caseSensitive: false).hasMatch(lower)) return true;
@@ -849,7 +857,17 @@ class JarvisService extends ChangeNotifier {
         lower == "that's all" ||
         lower == 'that is all' ||
         lower == "i'm good" ||
-        lower == 'im good') {
+        lower == 'im good' ||
+
+        // Filipino/Taglish equivalents
+        lower == 'tigil na' ||
+        lower == 'tama na' ||
+        lower == 'salamat' ||
+        lower == 'salamat po' ||
+        lower == 'maraming salamat' ||
+        lower == 'hinto na' ||
+        lower == 'matulog ka na' ||
+        lower == 'pahinga ka na') {
       _standDown();
       await _voice.stopListening();
       final reply = PersonalityService.instance.getStandDown();
@@ -893,7 +911,15 @@ class JarvisService extends ChangeNotifier {
         lower == 'hands free' ||
         lower == 'continuous listening' ||
         lower == 'turn on always on' ||
-        lower == 'enable always on') {
+        lower == 'enable always on' ||
+
+        // Filipino/Taglish equivalents
+        lower == 'palaging on' ||
+        lower == 'palaging naka-on' ||
+        lower == 'patuloy na pakikinig' ||
+        lower == 'continuous na pakikinig' ||
+        lower == 'pakikinig nang tuloy-tuloy' ||
+        lower == 'i-on ang palaging pakikinig') {
       await SettingsService.instance.setJarvisAlwaysOn(true);
       ensureAlwaysOnRunning();
       const reply = 'Always-on continuous listening engaged, sir.';
@@ -908,7 +934,14 @@ class JarvisService extends ChangeNotifier {
     if (lower == 'turn off always on' ||
         lower == 'disable always on' ||
         lower == 'deactivate always on' ||
-        lower == 'stop always on') {
+        lower == 'stop always on' ||
+
+        // Filipino/Taglish equivalents
+        lower == 'i-off ang always on' ||
+        lower == 'patayin ang palaging pakikinig' ||
+        lower == 'hinto na ang tuloy-tuloy na pakikinig' ||
+        lower == 'disable ang always on' ||
+        lower == 'itigil ang always on') {
       await SettingsService.instance.setJarvisAlwaysOn(false);
       stopAlwaysOn();
       const reply = 'Always-on continuous listening deactivated, sir.';
@@ -927,7 +960,14 @@ class JarvisService extends ChangeNotifier {
         lower == 'hermes evolution' ||
         lower == 'evolve yourself' ||
         lower == 'update your protocols' ||
-        lower == 'evolve memory') {
+        lower == 'evolve memory' ||
+
+        // Filipino/Taglish
+        lower == 'mag-evolve' ||
+        lower == 'i-evolve ang sarili mo' ||
+        lower == 'baguhin ang context' ||
+        lower == 'paunlarin ang sarili' ||
+        lower == 'evolve na') {
       _phase = JarvisPhase.thinking;
       _statusMessage = 'SYNTHESIZING HERMES CONTEXT';
       notifyListeners();
@@ -951,7 +991,15 @@ class JarvisService extends ChangeNotifier {
         lower == 'open multitask' ||
         lower == 'show multitask' ||
         lower == 'multitask dialog' ||
-        lower == 'decoupler dialog') {
+        lower == 'decoupler dialog' ||
+
+        // Filipino/Taglish equivalents
+        lower == 'buksan ang brain dump' ||
+        lower == 'ipakita ang brain dump' ||
+        lower == 'multitask' ||
+        lower == 'mag-decouple' ||
+        lower == 'buksan ang decoupler' ||
+        lower == 'ipapakita ang decoupler') {
       _showModalSafely(const BrainDumpDialog());
       const reply = 'Multi-Task Decoupler interface opened, sir. Ready for your compound instructions.';
       _lastJarvisSpeech = reply;

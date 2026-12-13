@@ -146,7 +146,7 @@ class WorkflowService extends ChangeNotifier {
       const JarvisWorkflow(
         id: 'study',
         name: 'Study Protocol',
-        triggerKeywords: ['study', 'studying', 'exam', 'exams', 'study mode', 'study protocol', 'study session', 'start studying'],
+        triggerKeywords: ['study', 'studying', 'exam', 'exams', 'study mode', 'study protocol', 'study session', 'start studying', 'mag-aral', 'mag-aaral', 'nag-aaral', 'pag-aaral', 'mag-review'],
         description: 'Mutes distracting audio and tunes screen luminosity to 45% for reading.',
         volume: 0.0,
         brightness: 0.45,
@@ -157,7 +157,7 @@ class WorkflowService extends ChangeNotifier {
       const JarvisWorkflow(
         id: 'night',
         name: 'Night / Sleep Protocol',
-        triggerKeywords: ['sleep', 'sleeping', 'bedtime', 'goodnight', 'night mode', 'night protocol', 'sleep mode', 'sleep protocol', 'go to sleep'],
+        triggerKeywords: ['sleep', 'sleeping', 'bedtime', 'goodnight', 'night mode', 'night protocol', 'sleep mode', 'sleep protocol', 'go to sleep', 'matutulog', 'matulog', 'matutulog na ako', 'oras na para matulog', 'pahinga na'],
         description: 'Sets display to minimal brightness, silences audio, and turns off torch.',
         volume: 0.0,
         brightness: 0.05,
@@ -168,7 +168,7 @@ class WorkflowService extends ChangeNotifier {
       const JarvisWorkflow(
         id: 'work',
         name: 'Work / Focus Protocol',
-        triggerKeywords: ['work mode', 'work protocol', 'focus mode', 'focus protocol', 'meeting mode', 'deep work'],
+        triggerKeywords: ['work mode', 'work protocol', 'focus mode', 'focus protocol', 'meeting mode', 'deep work', 'magtrabaho', 'trabaho', 'papasok sa trabaho', 'opisina'],
         description: 'Silences media alerts and balances workspace display brightness.',
         volume: 0.05,
         brightness: 0.65,
@@ -178,7 +178,7 @@ class WorkflowService extends ChangeNotifier {
       const JarvisWorkflow(
         id: 'cinema',
         name: 'Cinema Protocol',
-        triggerKeywords: ['cinema', 'cinema mode', 'cinema protocol', 'movie mode', 'theatre mode', 'theater mode'],
+        triggerKeywords: ['cinema', 'cinema mode', 'cinema protocol', 'movie mode', 'theatre mode', 'theater mode', 'manonood ng sine', 'sine', 'panoorin'],
         description: 'Elevates acoustics to 70% and dims screen for immersive viewing.',
         volume: 0.70,
         brightness: 0.20,
@@ -202,6 +202,9 @@ class WorkflowService extends ChangeNotifier {
           'anti-theft',
           'guard my phone',
           'watch my phone',
+          'bantayan mo',
+          'bantayan mo ito',
+          'guard mo',
         ],
         description: 'Arms hardware motion sensors and front-camera security watchdog perimeter.',
         spokenConfirmation:
@@ -227,7 +230,7 @@ class WorkflowService extends ChangeNotifier {
 
     // Guard: Questions or educational inquiries MUST NEVER trigger a hardware workflow!
     final isQuestion = RegExp(
-      r'^(what|who|where|when|why|how|explain|tell\s+me|search|lookup|define|is\s+it|can\s+you|could\s+you|do\s+you)\b',
+      r'^(what|who|where|when|why|how|explain|tell\s+me|search|lookup|define|is\s+it|can\s+you|could\s+you|do\s+you|ano|saan|kailan|bakit|paano|sino|nasaan|ilan|magkano)\b',
       caseSensitive: false,
     ).hasMatch(lower);
     if (isQuestion) return null;

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'conversational_memory_service.dart';
 import 'personality_service.dart';
+import 'settings_service.dart';
 import 'workflow_service.dart';
 
 /// Manages the Hermes Agent Self-Evolving tri-partite context architecture:
@@ -61,7 +62,7 @@ class HermesEvolutionService extends ChangeNotifier {
 - **Identity**: Primary Operator (Device Owner).
 - **Salutation**: "sir" (unless the operator provides their own name).
 - **Communication Cadence**: Concise, articulate, direct answers; verbal voice output preferred in hands-free mode.
-- **Primary Language**: English (UK/US).
+- **Primary Language**: Auto (match the operator's language, including mixed-language input such as Taglish).
 
 ## 2. Daily Rhythms & Context
 - **Preferred Interaction**: Always-On desk listener with "Hey Jarvis" wake word.
@@ -160,6 +161,20 @@ class HermesEvolutionService extends ChangeNotifier {
   // Self-Evolution Engine: Hermes Adaptive Synthesis Loop
   // ---------------------------------------------------------------------------
 
+  /// Language line written into USER.md, sourced from the single language
+  /// preference in [SettingsService] so Hermes never overwrites it with
+  /// English. No language list is hardcoded: 'auto' means "mirror whatever
+  /// language the operator uses", and any other value is an explicit override.
+  String _configuredLanguageLine() {
+    final preference = SettingsService.instance.conversationLanguage.trim();
+    if (preference.isEmpty || preference.toLowerCase() == 'auto') {
+      return 'Auto (match the operator\'s language, including mixed-language '
+          'input such as Taglish).';
+    }
+    return '${preference[0].toUpperCase()}${preference.substring(1)} '
+        '(explicit override; interpret as a language name or BCP-47 code).';
+  }
+
   /// Runs the Hermes Self-Evolution synthesis:
   /// 1. Updates USER.md with latest remembered facts and learned operator habits.
   /// 2. Updates AGENT.md with active hardware protocols and workflow skills.
@@ -189,7 +204,7 @@ class HermesEvolutionService extends ChangeNotifier {
 ## 1. Operator Profile
 - **Identity**: Primary Operator & Device Owner ("Sir").
 - **Communication Cadence**: ${personality.formality.name.toUpperCase()} formality, ${personality.humor.name.toUpperCase()} wit level.
-- **Primary Language**: English.
+- **Primary Language**: ${_configuredLanguageLine()}.
 
 ## 2. Daily Rhythms & Context
 - **Preferred Interaction**: Always-On desk listener with "Hey Jarvis" wake word.

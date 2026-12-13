@@ -13,6 +13,7 @@ import 'package:private_agent/services/form_filling_service.dart';
 import 'package:private_agent/services/hermes_evolution_service.dart';
 import 'package:private_agent/services/inbox_service.dart';
 import 'package:private_agent/services/jarvis_service.dart';
+import 'package:private_agent/services/language_service.dart';
 import 'package:private_agent/services/macro_recorder_service.dart';
 import 'package:private_agent/services/message_drafting_service.dart';
 import 'package:private_agent/services/notes_knowledge_service.dart';
@@ -1001,6 +1002,137 @@ void main() {
       // Switch back to arcReactor
       await settings.setJarvisScreenStyle(JarvisScreenStyle.arcReactor);
       expect(settings.jarvisScreenStyle, JarvisScreenStyle.arcReactor);
+    });
+  });
+
+  group('Filipino / Tagalog / Taglish Support', () {
+    test('Filipino wake greetings are recognized without false positives', () {
+      expect(JarvisService.extractWakeCommand('Hoy Jarvis'), '');
+      expect(JarvisService.extractWakeCommand('Hoy Jarvis anong oras na'), 'anong oras na');
+      expect(JarvisService.extractWakeCommand('Uy Jarvis'), '');
+      expect(JarvisService.extractWakeCommand('Gising Jarvis'), '');
+      // Unrelated Filipino chatter must not wake Jarvis
+      expect(JarvisService.extractWakeCommand('Hoy kumain ka na ba'), isNull);
+    });
+
+    test('Filipino affirmative and negative confirmations', () {
+      for (final yes in ['oo', 'opo', 'sige', 'tama', 'pwede', 'gawin mo', 'okay']) {
+        expect(JarvisService.isAffirmativeResponse(yes), isTrue, reason: yes);
+      }
+      for (final no in ['hindi', 'hindi na', 'ayaw ko', 'huwag', 'wag na', 'mamaya na']) {
+        expect(JarvisService.isNegativeResponse(no), isTrue, reason: no);
+      }
+      expect(JarvisService.isAffirmativeResponse('hindi'), isFalse);
+      expect(JarvisService.isNegativeResponse('oo'), isFalse);
+    });
+
+    test('Filipino device/system intent routing', () {
+      expect(JarvisIntent.fallback('buksan mo ang flashlight').type, JarvisIntentType.torch);
+      expect(JarvisIntent.fallback('buksan mo ang flashlight').toolArg, 'on');
+      expect(JarvisIntent.fallback('patayin mo ang flashlight').toolArg, 'off');
+      expect(JarvisIntent.fallback('lakasan mo ang volume').systemCommand, 'volume_up');
+      expect(JarvisIntent.fallback('hinaan mo ang volume').systemCommand, 'volume_down');
+      expect(JarvisIntent.fallback('i-mute mo').systemCommand, 'mute');
+      expect(JarvisIntent.fallback('mag-screenshot ka').systemCommand, 'screenshot');
+      expect(JarvisIntent.fallback('balik ka sa home').systemCommand, 'home');
+    });
+
+    test('Filipino information intent routing', () {
+      expect(JarvisIntent.fallback('anong oras na').type, JarvisIntentType.datetime);
+      expect(JarvisIntent.fallback('magkano ang battery').type, JarvisIntentType.battery);
+      expect(JarvisIntent.fallback('anong balita ngayon').type, JarvisIntentType.news);
+      expect(JarvisIntent.fallback('ano ang weather sa Maynila').type, JarvisIntentType.weather);
+      final search = JarvisIntent.fallback('mag-search ka tungkol sa Maynila');
+      expect(search.type, JarvisIntentType.webSearch);
+      expect(search.toolArg, contains('Maynila'));
+    });
+
+    test('Ambiguous "bukas" is context-aware', () {
+      // "bukas ng 8 AM" means tomorrow: it must stay a reminder, not an open-app command
+      expect(JarvisIntent.fallback('mag-remind mo ako bukas ng 8 AM').type, JarvisIntentType.calendar);
+      // "buksan mo" and "bukas mo ang" mean open
+      expect(JarvisIntent.fallback('buksan mo ang Instagram').type, JarvisIntentType.action);
+      expect(JarvisIntent.fallback('bukas mo ang Instagram').type, JarvisIntentType.action);
+    });
+
+    test('Filipino workflow triggers and question guards', () {
+      final wf = WorkflowService.instance;
+      wf.init();
+      expect(wf.findMatch('matutulog na ako')?.id, 'night');
+      expect(wf.findMatch('mag-aral ako')?.id, 'study');
+      expect(wf.findMatch('bantayan mo ito')?.id, 'sentry');
+      // Questions must never activate hardware workflows
+      expect(wf.findMatch('ano ang sleep mode'), isNull);
+      expect(wf.findMatch('paano gumagana ang study mode'), isNull);
+    });
+
+    test('Filipino memory extraction', () async {
+      final memory = ConversationalMemoryService.instance;
+      await memory.wipeAll();
+      await memory.extractAndSaveImplicitFacts('Tandaan mo na mahilig ako sa kape');
+      expect(memory.facts.isNotEmpty, isTrue);
+      expect(memory.facts.first.fact, contains('kape'));
+      await memory.wipeAll();
+    });
+
+    test('Filipino emotional cues', () async {
+      final personality = PersonalityService.instance;
+      await personality.init();
+      expect(personality.detectEmotion('pagod na ako'), DetectedEmotion.tired);
+      expect(personality.detectEmotion('inis na ako'), DetectedEmotion.frustrated);
+      expect(personality.detectEmotion('bilisan mo'), DetectedEmotion.urgent);
+      expect(personality.detectEmotion('ang saya naman'), DetectedEmotion.happy);
+    });
+
+    group('Filipino security gates', () {
+      test('High-risk Filipino actions require confirmation', () {
+        final security = SecurityAlertService.instance;
+        final high = security.evaluateActionRisk('magpadala ng pera kay Juan');
+        expect(high.riskLevel, RiskLevel.high);
+        expect(high.requiresConfirmation, isTrue);
+        expect(security.evaluateActionRisk('burahin lahat ng messages').riskLevel, RiskLevel.high);
+        expect(security.evaluateActionRisk('anong oras na').riskLevel, RiskLevel.low);
+      });
+    });
+  });
+
+  group('Universal Multilingual Auto-Matching', () {
+    test('auto directive matches any user language without a hardcoded list', () async {
+      await SettingsService.instance.setConversationLanguage('auto');
+      final ja = LanguageService.responseLanguageDirective('こんにちは、元気ですか？');
+      final es = LanguageService.responseLanguageDirective('Hola, ¿qué tal?');
+      final fil = LanguageService.responseLanguageDirective('Kumusta ka?');
+      // Auto mode returns the same generic directive for every language.
+      expect(ja, contains('match the language'));
+      expect(es, ja);
+      expect(fil, ja);
+      expect(ja, contains('Never ask the user to choose a language'));
+    });
+
+    test('explicit override is honored and can be cleared', () async {
+      final settings = SettingsService.instance;
+      await settings.init();
+      await settings.setConversationLanguage('ja');
+      expect(LanguageService.hasExplicitOverride, isTrue);
+      expect(LanguageService.responseLanguageDirective('Hello'), contains('LANGUAGE OVERRIDE'));
+      await settings.setConversationLanguage('auto');
+      expect(LanguageService.hasExplicitOverride, isFalse);
+    });
+
+    test('multilingual commands keep app names and the Agent JSON schema intact', () {
+      final taglish = JarvisIntent.fallback('buksan mo ang Instagram');
+      expect(taglish.type, JarvisIntentType.action);
+      expect(taglish.actionGoal, contains('Instagram'));
+
+      // The Agent action format stays machine-readable regardless of input language.
+      final step = TaskStep.tryParse('{"action": "open_app", "params": {"app": "Settings"}}');
+      expect(step, isNotNull);
+      expect(step!.action, TaskStep.actionOpenApp);
+      expect(step.stringParam('app'), 'Settings');
+    });
+
+    test('Filipino is available in the Polyglot translator catalog', () {
+      expect(PolyglotDiplomatService.supportedLanguages, contains('Filipino'));
     });
   });
 }

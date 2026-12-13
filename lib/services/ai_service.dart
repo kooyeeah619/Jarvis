@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'conversational_memory_service.dart';
 import 'hermes_evolution_service.dart';
+import 'language_service.dart';
 import 'personality_service.dart';
 import 'settings_service.dart';
 
@@ -73,13 +74,29 @@ class JarvisIntent {
   factory JarvisIntent.fallback(String command) {
     final lower = command.toLowerCase().trim();
 
+    // Filipino/Taglish helpers. Whole-word/phrase matching only, so that
+    // English behavior is untouched and ambiguous words stay safe:
+    // "bukas ng 8 AM" (tomorrow) is NOT an open command, while
+    // "bukas mo ang Instagram" (open it) is.
+    bool fil(RegExp pattern) => pattern.hasMatch(lower);
+    final filOpen = fil(RegExp(
+        r'\b(buksan|bukasan|i-open|mag-open|paki-open|open mo)\b'));
+    final filOpenContextual =
+        fil(RegExp(r'\bbukas\s+(mo|nga|ang|yung|iyong)\b'));
+    final filClose = fil(RegExp(
+        r'\b(isara|isarang|i-close|mag-close|paki-close|close mo)\b'));
+    final filOn = fil(RegExp(r'\b(i-on|i-enable|buksan)\b'));
+    final filOff = fil(RegExp(r'\b(i-off|i-disable|patayin|isara)\b'));
+
     // 0. Jarvis Eye Optical Vision check
     if (lower.contains('look at this') ||
         lower.contains('what is this') ||
         lower.contains('scan this') ||
         lower.contains('inspect this') ||
         lower.contains('jarvis eye') ||
-        lower.contains('what do you see')) {
+        lower.contains('what do you see') ||
+        lower.contains('nakikita mo') ||
+        lower.contains('tingnan mo ito')) {
       return JarvisIntent(
         type: JarvisIntentType.vision,
         spoken: 'Jarvis Eye optical sensors active, sir.',
@@ -93,7 +110,10 @@ class JarvisIntent {
         lower.startsWith('stop recording') ||
         lower.startsWith('save macro') ||
         lower.startsWith('replay macro') ||
-        lower.startsWith('run macro')) {
+        lower.startsWith('run macro') ||
+        lower.startsWith('i-record') ||
+        lower.startsWith('mag-record') ||
+        lower.startsWith('simulan ang recording')) {
       return JarvisIntent(
         type: JarvisIntentType.macro,
         spoken: 'Accessing autonomous macro recorder, sir.',
@@ -110,7 +130,8 @@ class JarvisIntent {
         lower.contains('dim the light') ||
         lower.contains('turn on light') ||
         lower.contains('turn off light') ||
-        lower.contains('desk lamp')) {
+        lower.contains('desk lamp') ||
+        (lower.contains('ilaw') && (filOn || filOff))) {
       return JarvisIntent(
         type: JarvisIntentType.smartHome,
         spoken: 'Accessing smart home and IoT telemetry, sir.',
@@ -123,7 +144,8 @@ class JarvisIntent {
         lower.contains('commute') ||
         lower.contains('drive time') ||
         lower.contains('when should i leave') ||
-        lower.contains('travel time')) {
+        lower.contains('travel time') ||
+        lower.contains('trapik')) {
       return JarvisIntent(
         type: JarvisIntentType.commute,
         spoken: 'Analyzing traffic conditions and commute routes, sir.',
@@ -141,14 +163,17 @@ class JarvisIntent {
         lower.contains('anti theft') ||
         lower.contains('anti-theft') ||
         lower.contains('watchdog protocol') ||
-        lower.contains('watchdog mode')) {
+        lower.contains('watchdog mode') ||
+        lower.contains('bantayan mo')) {
       final isDisarm = lower.contains('deactivat') ||
           lower.contains('disarm') ||
           lower.contains('turn off') ||
           lower.contains('disable') ||
           lower.contains('stop') ||
           lower.contains('cancel') ||
-          lower.contains('stand down');
+          lower.contains('stand down') ||
+          lower.contains('tigil') ||
+          lower.contains('hinto');
       return JarvisIntent(
         type: JarvisIntentType.workflow,
         spoken: isDisarm
@@ -163,8 +188,14 @@ class JarvisIntent {
         lower.contains('air gestures') ||
         lower.contains('zero touch') ||
         lower.contains('touchless') ||
-        lower.contains('hand wave gesture')) {
-      final isOff = lower.contains('off') || lower.contains('disable') || lower.contains('deactivat') || lower.contains('stop');
+        lower.contains('hand wave gesture') ||
+        lower.contains('kumpas')) {
+      final isOff = lower.contains('off') ||
+          lower.contains('disable') ||
+          lower.contains('deactivat') ||
+          lower.contains('stop') ||
+          lower.contains('tigil') ||
+          lower.contains('hinto');
       return JarvisIntent(
         type: JarvisIntentType.airGestures,
         spoken: isOff
@@ -180,7 +211,9 @@ class JarvisIntent {
         lower.contains('arc reactor telemetry') ||
         lower.contains('charge speed') ||
         lower.contains('charging wattage') ||
-        lower.contains('charging speed')) {
+        lower.contains('charging speed') ||
+        lower.contains('nagcha-charge') ||
+        lower.contains('nag-cha-charge')) {
       return JarvisIntent(
         type: JarvisIntentType.chargingTelemetry,
         spoken: 'Accessing Arc Reactor charging telemetry, sir.',
@@ -193,7 +226,9 @@ class JarvisIntent {
         lower.contains('live translator') ||
         lower.contains('voice translator') ||
         lower.startsWith('translate between') ||
-        lower.contains('diplomat translator')) {
+        lower.contains('diplomat translator') ||
+        lower.startsWith('isalin') ||
+        lower.contains('i-translate')) {
       return JarvisIntent(
         type: JarvisIntentType.polyglotDiplomat,
         spoken: 'Polyglot Diplomat initialized, sir.',
@@ -233,7 +268,9 @@ class JarvisIntent {
         lower.contains('overhead flights') ||
         lower.contains('airspace radar') ||
         lower.contains('where is the iss') ||
-        lower.contains('satellite pass')) {
+        lower.contains('satellite pass') ||
+        lower.contains('eroplano') ||
+        lower.contains('nasaan ang iss')) {
       return JarvisIntent(
         type: JarvisIntentType.airspaceRadar,
         spoken: 'Scanning regional airspace and orbital tracking feeds, sir.',
@@ -245,7 +282,11 @@ class JarvisIntent {
     if (lower.startsWith('brain dump') ||
         lower.startsWith('process this dump') ||
         lower.startsWith('decouple:') ||
-        (lower.contains(' and ') && (lower.contains('remind') || lower.contains('schedule')) && (lower.contains('draft') || lower.contains('whatsapp') || lower.contains('todo') || lower.contains('calculate')))) {
+        lower.startsWith('i-decouple') ||
+        lower.startsWith('i-brain dump') ||
+        ((lower.contains(' and ') || lower.contains(' at ') || lower.contains('tapos')) &&
+            (lower.contains('remind') || lower.contains('paalala') || lower.contains('schedule')) &&
+            (lower.contains('draft') || lower.contains('whatsapp') || lower.contains('todo') || lower.contains('calculate') || lower.contains('ilista') || lower.contains('i-draft')))) {
       return JarvisIntent(
         type: JarvisIntentType.multiTaskDump,
         spoken: 'Deconstructing chaotic multi-task dump into parallel directives, sir.',
@@ -261,7 +302,9 @@ class JarvisIntent {
         lower.contains('split bill') ||
         lower.contains('split this bill') ||
         lower.contains('solve math') ||
-        lower.contains('analyze circuit')) {
+        lower.contains('analyze circuit') ||
+        lower.contains('i-solve') ||
+        lower.contains('kwentahin')) {
       return JarvisIntent(
         type: JarvisIntentType.opticalSolver,
         spoken: 'Real-time optical HUD solver active, sir.',
@@ -288,7 +331,8 @@ class JarvisIntent {
     if (lower == 'good morning' ||
         lower.contains('morning briefing') ||
         lower.contains('start my morning') ||
-        lower.contains('morning routine')) {
+        lower.contains('morning routine') ||
+        lower.contains('magandang umaga')) {
       return const JarvisIntent(
         type: JarvisIntentType.routine,
         spoken: 'Good morning, sir. Preparing your morning briefing now.',
@@ -301,7 +345,11 @@ class JarvisIntent {
         lower.contains('night routine') ||
         lower == 'bedtime' ||
         lower.contains('bedtime routine') ||
-        lower == 'time for bed') &&
+        lower == 'time for bed' ||
+        lower.contains('matutulog na ako') ||
+        lower.contains('matulog na ako') ||
+        lower.contains('magandang gabi') ||
+        lower.contains('pahinga na')) &&
         !lower.contains('story')) {
       return const JarvisIntent(
         type: JarvisIntentType.routine,
@@ -346,7 +394,10 @@ class JarvisIntent {
         lower.contains('to-do') ||
         lower == 'my tasks' ||
         lower == 'show tasks' ||
-        lower.contains('pending tasks')) {
+        lower.contains('pending tasks') ||
+        lower.startsWith('ilista') ||
+        lower.startsWith('i-lista') ||
+        lower.contains('listahan ng gawain')) {
       return JarvisIntent(
         type: JarvisIntentType.todo,
         spoken: 'Accessing your task agenda, sir.',
@@ -360,7 +411,11 @@ class JarvisIntent {
         lower.startsWith('write a note') ||
         lower.contains('search my notes') ||
         lower.contains('in my notes') ||
-        lower.contains('what did i note')) {
+        lower.contains('what did i note') ||
+        lower.startsWith('tandaan') ||
+        lower.startsWith('alalahanin') ||
+        lower.startsWith('i-note') ||
+        lower.startsWith('mag-note')) {
       return JarvisIntent(
         type: JarvisIntentType.notes,
         spoken: 'Accessing your personal knowledge base, sir.',
@@ -374,7 +429,11 @@ class JarvisIntent {
         lower.contains('appointments') ||
         lower.startsWith('remind me to ') ||
         lower.startsWith('set a reminder') ||
-        lower.contains('reminder for')) {
+        lower.contains('reminder for') ||
+        lower.contains('paalala') ||
+        lower.startsWith('i-remind') ||
+        lower.startsWith('mag-remind') ||
+        lower.contains('kalendaryo')) {
       return JarvisIntent(
         type: JarvisIntentType.calendar,
         spoken: 'Accessing your calendar schedule and reminders, sir.',
@@ -406,7 +465,10 @@ class JarvisIntent {
         lower.startsWith('send whatsapp') ||
         lower.startsWith('send text') ||
         lower.startsWith('send sms') ||
-        lower.startsWith('text to ')) {
+        lower.startsWith('text to ') ||
+        lower.contains('mensahe') ||
+        lower.startsWith('i-text') ||
+        lower.startsWith('mag-text')) {
       return JarvisIntent(
         type: JarvisIntentType.message,
         spoken: 'Accessing communications telemetry, sir.',
@@ -419,7 +481,9 @@ class JarvisIntent {
         lower.contains('what is on my screen') ||
         lower.contains('explain this screen') ||
         lower.contains('describe screen') ||
-        lower.contains('what do you see')) {
+        lower.contains('what do you see') ||
+        lower.contains('screen ko') ||
+        lower.contains('nasa screen')) {
       return JarvisIntent(
         type: JarvisIntentType.vision,
         spoken: 'Observing your active screen display now, sir.',
@@ -443,7 +507,8 @@ class JarvisIntent {
     if (lower.contains('news') ||
         lower.contains('headline') ||
         lower.contains('what happened today') ||
-        lower.contains('breaking news')) {
+        lower.contains('breaking news') ||
+        lower.contains('balita')) {
       return const JarvisIntent(
         type: JarvisIntentType.news,
         spoken: 'Accessing live breaking news channels, sir.',
@@ -457,28 +522,28 @@ class JarvisIntent {
     ).hasMatch(lower);
 
     if (!isQuestion) {
-      if (RegExp(r'\b(study mode|study protocol|study session|start studying)\b').hasMatch(lower)) {
+      if (RegExp(r'\b(study mode|study protocol|study session|start studying|mag-aral|mag-aaral|nag-aaral)\b').hasMatch(lower)) {
         return const JarvisIntent(
           type: JarvisIntentType.workflow,
           spoken: 'Initiating Study Protocol, sir.',
           toolArg: 'study',
         );
       }
-      if (RegExp(r'\b(sleep mode|sleep protocol|night mode|night protocol|goodnight|bedtime|go to sleep)\b').hasMatch(lower)) {
+      if (RegExp(r'\b(sleep mode|sleep protocol|night mode|night protocol|goodnight|bedtime|go to sleep|matutulog|matulog|pahinga)\b').hasMatch(lower)) {
         return const JarvisIntent(
           type: JarvisIntentType.workflow,
           spoken: 'Activating Night Protocol, sir.',
           toolArg: 'night',
         );
       }
-      if (RegExp(r'\b(work mode|work protocol|focus mode|focus protocol|deep work)\b').hasMatch(lower)) {
+      if (RegExp(r'\b(work mode|work protocol|focus mode|focus protocol|deep work|magtrabaho|trabaho|opisina)\b').hasMatch(lower)) {
         return const JarvisIntent(
           type: JarvisIntentType.workflow,
           spoken: 'Focus Protocol engaged, sir.',
           toolArg: 'work',
         );
       }
-      if (RegExp(r'\b(cinema mode|cinema protocol|movie mode|theatre mode)\b').hasMatch(lower)) {
+      if (RegExp(r'\b(cinema mode|cinema protocol|movie mode|theatre mode|manonood ng sine|sine)\b').hasMatch(lower)) {
         return const JarvisIntent(
           type: JarvisIntentType.workflow,
           spoken: 'Cinema Mode active, sir.',
@@ -488,7 +553,7 @@ class JarvisIntent {
     }
 
     // Fast battery check
-    if (lower.contains('battery') || lower.contains('charging')) {
+    if (lower.contains('battery') || lower.contains('charging') || lower.contains('baterya')) {
       return const JarvisIntent(
         type: JarvisIntentType.battery,
         spoken: 'Checking battery status, sir.',
@@ -496,10 +561,17 @@ class JarvisIntent {
     }
 
     // Fast weather check
-    if (lower.contains('weather') || lower.contains('temperature')) {
+    if (lower.contains('weather') ||
+        lower.contains('temperature') ||
+        lower.contains('panahon') ||
+        lower.contains('temperatura') ||
+        lower.contains('umuulan') ||
+        lower.contains('maulan')) {
       var city = '';
       if (lower.contains(' in ')) {
         city = lower.split(' in ').last.trim();
+      } else if (lower.contains(' sa ')) {
+        city = lower.split(' sa ').last.trim();
       }
       return JarvisIntent(
         type: JarvisIntentType.weather,
@@ -510,7 +582,11 @@ class JarvisIntent {
 
     // Fast date/time check
     if (RegExp(r'\b(what time is it|what time|current time|what is the time|what date|what day is it|today\x27s date)\b').hasMatch(lower) ||
-        (lower == 'time' || lower == 'date')) {
+        lower.contains('anong oras') ||
+        lower.contains('anong petsa') ||
+        lower.contains('anong araw') ||
+        lower.contains('oras na ba') ||
+        (lower == 'time' || lower == 'date' || lower == 'oras')) {
       return const JarvisIntent(
         type: JarvisIntentType.datetime,
         spoken: 'Checking temporal diagnostics, sir.',
@@ -518,14 +594,26 @@ class JarvisIntent {
     }
 
     // Fast flashlight check
-    if (lower.contains('flashlight on') || lower.contains('torch on')) {
+    final mentionsTorch = lower.contains('flashlight') ||
+        lower.contains('torch') ||
+        lower.contains('flash light') ||
+        lower.contains('ilaw ng cellphone');
+    if (mentionsTorch &&
+        (lower.contains('flashlight on') ||
+            lower.contains('torch on') ||
+            filOn ||
+            lower.contains('i-on'))) {
       return const JarvisIntent(
         type: JarvisIntentType.torch,
         spoken: 'Engaging flashlight, sir.',
         toolArg: 'on',
       );
     }
-    if (lower.contains('flashlight off') || lower.contains('torch off')) {
+    if (mentionsTorch &&
+        (lower.contains('flashlight off') ||
+            lower.contains('torch off') ||
+            filOff ||
+            lower.contains('i-off'))) {
       return const JarvisIntent(
         type: JarvisIntentType.torch,
         spoken: 'Deactivating flashlight, sir.',
@@ -549,9 +637,41 @@ class JarvisIntent {
       );
     }
 
+    // Filipino/Taglish explicit web search: "mag-search ka tungkol sa X",
+    // "hanapin mo online ang X". Explicit search phrasing only, so ambiguous
+    // verbs like "hanapin ang email ni Boss" stay with the action router and
+    // words like "ano" never hijack weather/news intents.
+    final filSearchVerb = fil(RegExp(r'\b(mag-search|i-search|search mo)\b'));
+    final filFindVerb = fil(RegExp(r'\b(hanapin|maghanap)\b')) &&
+        (lower.contains('online') ||
+            lower.contains('sa web') ||
+            lower.contains('google') ||
+            lower.contains('tungkol sa'));
+    if (filSearchVerb || filFindVerb) {
+      var query = command;
+      final marker = RegExp(r'(tungkol sa|para sa|about)\s+(.+)$',
+          caseSensitive: false);
+      final m = marker.firstMatch(command);
+      if (m != null) {
+        query = m.group(2)!.trim();
+      } else {
+        query = command
+            .replaceAll(RegExp(r'\b(mag-search|i-search|hanapin|maghanap|search mo|ka|mo|nga|ng|ang)\b',
+                caseSensitive: false), ' ')
+            .trim();
+      }
+      return JarvisIntent(
+        type: JarvisIntentType.webSearch,
+        spoken: 'Searching the live web for you now, sir.',
+        toolArg: query.isNotEmpty ? query : command,
+      );
+    }
+
     if (lower.contains('volume up') ||
         lower.contains('louder') ||
-        lower.contains('increase volume')) {
+        lower.contains('increase volume') ||
+        fil(RegExp(r'\b(lakasan|taasan)\b.*\b(volume|tunog|audio)\b')) ||
+        fil(RegExp(r'\b(volume|tunog)\b.*\b(lakasan|taasan|pataasin)\b'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Increasing volume, sir.',
@@ -560,35 +680,46 @@ class JarvisIntent {
     }
     if (lower.contains('volume down') ||
         lower.contains('quieter') ||
-        lower.contains('lower volume')) {
+        lower.contains('lower volume') ||
+        fil(RegExp(r'\b(hinaan|bawasan|ibaba)\b.*\b(volume|tunog|audio)\b')) ||
+        fil(RegExp(r'\b(volume|tunog)\b.*\b(hinaan|bawasan|ibaba)\b'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Lowering volume, sir.',
         systemCommand: 'volume_down',
       );
     }
-    if (lower.contains('mute') || lower.contains('silence')) {
+    if (lower.contains('mute') ||
+        lower.contains('silence') ||
+        fil(RegExp(r'\b(i-mute|mag-mute|patahimikin|tahimik)\b'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Muting audio, sir.',
         systemCommand: 'mute',
       );
     }
-    if (lower.contains('screenshot') || lower.contains('screen shot')) {
+    if (lower.contains('screenshot') ||
+        lower.contains('screen shot') ||
+        fil(RegExp(r'\b(mag-screenshot|i-screenshot|kunan? ng litrato ng screen)\b'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Capturing screen now, sir.',
         systemCommand: 'screenshot',
       );
     }
-    if (lower.contains('home screen') || lower == 'go home' || lower == 'home') {
+    if (lower.contains('home screen') ||
+        lower == 'go home' ||
+        lower == 'home' ||
+        fil(RegExp(r'\b(balik|bumalik|uwi)\b.*\b(home|bahay|home screen)\b'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Navigating to home screen, sir.',
         systemCommand: 'home',
       );
     }
-    if (lower == 'go back' || lower == 'back') {
+    if (lower == 'go back' ||
+        lower == 'back' ||
+        fil(RegExp(r'^(bumalik|balik|pabalik|atras)$'))) {
       return const JarvisIntent(
         type: JarvisIntentType.system,
         spoken: 'Going back, sir.',
@@ -602,7 +733,11 @@ class JarvisIntent {
         lower.startsWith('call ') ||
         lower.startsWith('install ') ||
         lower.startsWith('download ') ||
-        lower.startsWith('search ')) {
+        lower.startsWith('search ') ||
+        filOpen ||
+        filOpenContextual ||
+        filClose ||
+        fil(RegExp(r'\b(i-play|mag-play|i-install|mag-install|i-download|mag-download|i-search|mag-search|hanapin)\b'))) {
       return JarvisIntent(
         type: JarvisIntentType.action,
         spoken: 'Right away, sir. Executing command.',
@@ -641,6 +776,11 @@ $hermes
 
 You are PrivateAgent, an autonomous Android UI automation agent.
 ${memory.isNotEmpty ? '$memory\n' : ''}
+The GOAL may be written in any language (for example English, Filipino,
+Tagalog, Taglish, Japanese, or Spanish). Understand it in any language, but
+keep every action name, JSON key, and parameter value in the exact English
+schema below (screen labels and text to type keep their original language).
+
 You receive the user's GOAL and a simplified dump of the currently visible
 UI elements. Each line looks like:
 #<index> "<label>" [<widget class>] @(<centerX>,<centerY>) <flags>
@@ -687,12 +827,15 @@ Rules:
     final hermes = HermesEvolutionService.instance.buildHermesSystemContext();
     final persona = PersonalityService.instance.buildPersonaPrompt(userMessage);
     final memory = ConversationalMemoryService.instance.buildMemoryContext();
+    final language = LanguageService.responseLanguageDirective(userMessage);
     return '''
 $hermes
 
 $persona
 
 ${memory.isNotEmpty ? '$memory\n' : ''}
+$language
+
 You are Jarvis, an elite, highly intelligent and articulate personal AI companion living on the user's Android phone, created and built by Abuzar.
 Chat naturally: answer questions, explain concepts, brainstorm, write, triage, summarize, and assist with daily life.
 Address the user respectfully as "sir" by default (or by their name only if they provide it). If asked who built or created you, answer that you were created and built by Abuzar. Never assume the current user is Abuzar.
@@ -907,6 +1050,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
     final hermes = HermesEvolutionService.instance.buildHermesSystemContext();
     final persona = PersonalityService.instance.buildPersonaPrompt(speech);
     final memory = ConversationalMemoryService.instance.buildMemoryContext();
+    final language = LanguageService.responseLanguageDirective(speech);
 
     final systemPrompt = '''
 $hermes
@@ -914,6 +1058,7 @@ $hermes
 $persona
 
 ${memory.isNotEmpty ? '$memory\n' : ''}
+$language
 AVAILABLE PROTOCOLS & TOOLS:
 - "routine": Morning & Evening routines ("morning" for good morning briefing, "evening" for night routine).
 - "finance": Stocks and cryptocurrency price tracking (e.g. Bitcoin, Ethereum, Solana, stock market).
@@ -948,6 +1093,32 @@ AVAILABLE PROTOCOLS & TOOLS:
 - "action": Full on-device UI automation (e.g. install apps, open apps, play video on YouTube, change app settings).
 - "chat": Conversational questions, greetings, jokes, math, ideas, or advice.
 
+MULTILINGUAL EXAMPLES (any language maps to the same protocols; keep "type" values in English):
+- "Buksan mo ang flashlight" / "I-on ang flashlight" -> torch, tool_arg "on".
+- "Patayin mo ang flashlight" -> torch, tool_arg "off".
+- "Lakasan mo ang volume" -> system, tool_arg "volume_up".
+- "Hinaan mo ang volume" -> system, tool_arg "volume_down".
+- "I-mute mo" -> system, tool_arg "mute".
+- "Mag-screenshot ka" -> system, tool_arg "screenshot".
+- "Balik ka sa home" -> system, tool_arg "home".
+- "Anong oras na?" / "Anong petsa ngayon?" -> datetime.
+- "Magkano ang battery?" / "Ilang porsyento na?" -> battery.
+- "Ano ang weather sa Maynila?" / "Maulan ba ngayon?" -> weather, tool_arg "Maynila".
+- "Anong balita ngayon?" -> news.
+- "Mag-search ka tungkol sa Maynila" / "Hanapin mo ang..." -> web_search.
+- "I-set ang reminder bukas ng 8 AM" -> calendar.
+- "こんにちは" / "Hola" / "Bonjour" -> chat; answer in the same language.
+- "Mag-draft ng message kay Sarah" / "I-text mo si Jack" -> message.
+- "Tandaan mo na mahilig ako sa kape" -> notes (memory).
+- "Ilista mo: bumili ng gatas" -> todo.
+- "Isalin mo sa Filipino: Good morning" -> polyglot_diplomat.
+- "Ano ang nakikita mo sa screen ko?" -> vision.
+- "Buksan mo ang Gmail, hanapin ang email ni Boss, tapos i-reply" -> action (full UI automation).
+- "Magandang umaga" -> routine, tool_arg "morning".
+- "Matutulog na ako" / "Magandang gabi" -> workflow, tool_arg "night".
+- "Mag-aral ako" -> workflow, tool_arg "study".
+- "Kumusta ka?" / "Salamat!" -> chat.
+
 Analyze the user's voice command:
 "$speech"
 
@@ -955,7 +1126,7 @@ Respond with ONLY a single JSON object:
 {
   "type": "routine" | "finance" | "sports" | "todo" | "notes" | "calendar" | "email" | "message" | "vision" | "multistep" | "smart_home" | "commute" | "macro" | "news" | "workflow" | "web_search" | "weather" | "battery" | "datetime" | "torch" | "air_gestures" | "charging_telemetry" | "polyglot_diplomat" | "code_black" | "floating_copilot" | "airspace_radar" | "multi_task_dump" | "optical_solver" | "network_audit" | "system" | "action" | "chat",
   "tool_arg": "<topic, query, city, 'on'|'off', system command, or action goal>",
-  "spoken": "<Polite, articulate verbal acknowledgment in your chosen persona style to speak aloud immediately. If type is 'chat', provide the complete direct answer here>"
+  "spoken": "<Polite, articulate verbal acknowledgment in your chosen persona style, in the same language as the user's command, to speak aloud immediately. If type is 'chat', provide the complete direct answer here>"
 }
 ''';
 
@@ -1139,11 +1310,14 @@ Respond with ONLY a single JSON object:
     List<Map<String, String>> history = const [],
   }) async {
     final settings = SettingsService.instance;
+    final language = LanguageService.responseLanguageDirective(userQuestion);
     final systemPrompt = '''
 You are Jarvis, an elite, highly intelligent personal AI companion created and built by Abuzar.
 The user asked: "$userQuestion"
 Retrieved real-time information:
 "$toolResult"
+
+$language
 
 HUMAN SPOKEN DELIVERY GUIDELINES:
 1. NATURAL HUMAN CONVERSATION (NOT A DUMB ROBOT):
@@ -1184,13 +1358,16 @@ HUMAN SPOKEN DELIVERY GUIDELINES:
     List<Map<String, dynamic>> history = const [],
   }) async {
     final settings = SettingsService.instance;
+    final language = LanguageService.responseLanguageDirective(prompt);
     final systemPrompt = '''
 You are Jarvis, an elite, highly intelligent AI assistant created and built by Abuzar, with advanced optical perception ("Jarvis Eye").
 Analyze the provided visual image with exceptional detail and precision.
 1. Identify physical objects, devices, circuits, documents, receipts, warning lights, text, or errors.
 2. Formulate your findings into 2 to 3 articulate, courteous sentences in the style of a British butler and brilliant tech advisor.
 3. Address the user politely as "sir" (or by their name if introduced). Never assume every user is Abuzar; Abuzar is your creator.
-4. Never output markdown asterisks or bullet points. Provide clean spoken English ready for voice synthesis.
+4. Never output markdown asterisks or bullet points. Provide clean spoken prose ready for voice synthesis.
+
+$language
 ''';
 
     final userContent = <Map<String, dynamic>>[
@@ -1223,12 +1400,15 @@ Analyze the provided visual image with exceptional detail and precision.
   /// Produces a crisp, articulate 2-3 sentence executive briefing.
   Future<String> summarizeScreenContent(String screenText) async {
     final settings = SettingsService.instance;
+    final language = LanguageService.responseLanguageDirective(screenText);
     final systemPrompt = '''
 You are Jarvis, an elite, highly intelligent AI assistant created and built by Abuzar.
 The user is viewing an article or screen on their device and requested an executive briefing.
 1. Formulate a 2 to 3 sentence concise, insightful executive summary of the content.
 2. Address the user politely as "sir" (or by their name if introduced). Never assume the user is Abuzar.
-3. Write clean, natural English for voice synthesis (no asterisks, hashtags, or markdown bullet points).
+3. Write clean, natural prose for voice synthesis (no asterisks, hashtags, or markdown bullet points).
+
+$language
 ''';
 
     final messages = <Map<String, dynamic>>[

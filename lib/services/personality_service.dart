@@ -137,7 +137,12 @@ class PersonalityService extends ChangeNotifier {
         lower.contains('emergency') ||
         lower.contains('fast') ||
         lower.contains('quick') ||
-        lower.contains('late')) {
+        lower.contains('late') ||
+        lower.contains('bilisan') ||
+        lower.contains('mabilis') ||
+        lower.contains('madaliin') ||
+        lower.contains('malalate') ||
+        lower.contains('oras na')) {
       return DetectedEmotion.urgent;
     }
 
@@ -147,7 +152,12 @@ class PersonalityService extends ChangeNotifier {
         lower.contains('broke') ||
         lower.contains('not working') ||
         lower.contains('useless') ||
-        lower.contains('damn')) {
+        lower.contains('damn') ||
+        lower.contains('inis') ||
+        lower.contains('galit') ||
+        lower.contains('bwisit') ||
+        lower.contains('ayaw gumana') ||
+        lower.contains('sira')) {
       return DetectedEmotion.frustrated;
     }
 
@@ -156,7 +166,11 @@ class PersonalityService extends ChangeNotifier {
         lower.contains('sleepy') ||
         lower.contains('drained') ||
         lower.contains('burnout') ||
-        lower.contains('headache')) {
+        lower.contains('headache') ||
+        lower.contains('pagod') ||
+        lower.contains('antok') ||
+        lower.contains('puyat') ||
+        lower.contains('sakit ng ulo')) {
       return DetectedEmotion.tired;
     }
 
@@ -164,7 +178,10 @@ class PersonalityService extends ChangeNotifier {
         lower.contains('stressed') ||
         lower.contains('anxious') ||
         lower.contains('nervous') ||
-        lower.contains('too much to do')) {
+        lower.contains('too much to do') ||
+        lower.contains('stress') ||
+        lower.contains('kinakabahan') ||
+        lower.contains('marami akong gagawin')) {
       return DetectedEmotion.stressed;
     }
 
@@ -174,7 +191,11 @@ class PersonalityService extends ChangeNotifier {
         lower.contains('love') ||
         lower.contains('wonderful') ||
         lower.contains('haha') ||
-        lower.contains('happy')) {
+        lower.contains('happy') ||
+        lower.contains('saya') ||
+        lower.contains('masaya') ||
+        lower.contains('galing') ||
+        lower.contains('ang galing')) {
       return DetectedEmotion.happy;
     }
 

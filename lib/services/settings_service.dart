@@ -247,6 +247,52 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------------
+  // Conversation language & speech locales
+  // ------------------------------------------------------------------
+
+  /// Conversation language preference: 'auto' (match the user's language)
+  /// or an optional explicit language name / BCP-47 code (e.g. 'en', 'fil',
+  /// 'ja'). Defaults to 'auto' so no manual selection is required.
+  String get conversationLanguage =>
+      _prefs?.getString('jarvis_conversation_language') ?? 'auto';
+
+  Future<void> setConversationLanguage(String value) async {
+    final trimmed = value.trim();
+    await _prefs?.setString(
+      'jarvis_conversation_language',
+      trimmed.isEmpty ? 'auto' : trimmed,
+    );
+    notifyListeners();
+  }
+
+  /// Human-readable label used in prompts and settings UI.
+  String get conversationLanguageLabel => switch (conversationLanguage) {
+        'auto' => 'Auto (match the user)',
+        'en' => 'English',
+        'fil' => 'Filipino / Tagalog (with Taglish)',
+        _ => conversationLanguage,
+      };
+
+  /// Optional speech-recognition locale (BCP-47, e.g. fil-PH, ja-JP).
+  /// Empty means the Android system default.
+  String get speechRecognitionLocale =>
+      _prefs?.getString('jarvis_stt_locale') ?? '';
+
+  Future<void> setSpeechRecognitionLocale(String value) async {
+    await _prefs?.setString('jarvis_stt_locale', value.trim());
+    notifyListeners();
+  }
+
+  /// Optional TTS locale (BCP-47, e.g. fil-PH, ja-JP). Empty means the voice
+  /// profile's configured locale.
+  String get ttsLocale => _prefs?.getString('jarvis_tts_locale') ?? '';
+
+  Future<void> setTtsLocale(String value) async {
+    await _prefs?.setString('jarvis_tts_locale', value.trim());
+    notifyListeners();
+  }
+
   /// Studio Neural Voice (Edge-TTS) for ultra-realistic human speech.
   /// Defaults to en-GB-RyanNeural (Paul Bettany British JARVIS style).
   String get jarvisNeuralVoice =>

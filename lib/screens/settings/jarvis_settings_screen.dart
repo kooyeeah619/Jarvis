@@ -46,9 +46,21 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
   final _settings = SettingsService.instance;
   final _hermes = HermesEvolutionService.instance;
 
+  late final TextEditingController _languageOverrideController;
+  late final TextEditingController _sttLocaleController;
+  late final TextEditingController _ttsLocaleController;
+
   @override
   void initState() {
     super.initState();
+    _languageOverrideController = TextEditingController(
+      text: _settings.conversationLanguage == 'auto'
+          ? ''
+          : _settings.conversationLanguage,
+    );
+    _sttLocaleController =
+        TextEditingController(text: _settings.speechRecognitionLocale);
+    _ttsLocaleController = TextEditingController(text: _settings.ttsLocale);
     _hermes.init().then((_) {
       if (mounted) setState(() {});
     });
@@ -58,6 +70,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
 
   @override
   void dispose() {
+    _languageOverrideController.dispose();
+    _sttLocaleController.dispose();
+    _ttsLocaleController.dispose();
     _hermes.removeListener(_onHermesChanged);
     SentryService.instance.removeListener(_onHermesChanged);
     super.dispose();
@@ -110,6 +125,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
           const SizedBox(height: 20),
           _sectionTitle('Always-On Voice & Speech Synthesis'),
           _voiceCard(theme),
+          const SizedBox(height: 20),
+          _sectionTitle('Language & Speech Locales (Multilingual)'),
+          _languageCard(theme),
           const SizedBox(height: 20),
           _sectionTitle('Personality & Emotional Intelligence'),
           _personalityCard(theme),
@@ -468,6 +486,87 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
   // ---------------------------------------------------------------------------
   // 2. Personality & Tone Card
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // 2. Language & Speech Locales Card
+  // ---------------------------------------------------------------------------
+  Widget _languageCard(ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Automatic Language Matching',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'J.A.R.V.I.S. replies in the same language you use (English, Filipino, Taglish, Japanese, Spanish, and any other language the configured model supports). No manual selection is required.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _languageOverrideController,
+              decoration: const InputDecoration(
+                labelText: 'Optional language override',
+                hintText: 'Leave empty for automatic (e.g. ja, es, fil-PH)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (value) async {
+                await _settings.setConversationLanguage(value);
+                try {
+                  await _hermes.evolveContext();
+                } catch (_) {}
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _sttLocaleController,
+              decoration: const InputDecoration(
+                labelText: 'Speech recognition locale',
+                hintText: 'System default if empty (e.g. fil-PH, ja-JP)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (value) async {
+                await _settings.setSpeechRecognitionLocale(value);
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ttsLocaleController,
+              decoration: const InputDecoration(
+                labelText: 'Text-to-speech locale',
+                hintText: 'Voice profile default if empty (e.g. fil-PH, ja-JP)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (value) async {
+                await _settings.setTtsLocale(value);
+                await VoiceService.instance.reconfigureVoice();
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Locales are applied only when the device speech engine actually exposes a matching voice or recognizer; otherwise the existing English/system default is kept.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _personalityCard(ThemeData theme) {
     final personality = PersonalityService.instance;
 
